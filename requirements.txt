@@ -1,0 +1,6 @@
+rdflib==6.3.2
+gradio==5.46.0
+SPARQLWrapper==2.0.0
+lxml==4.9.3
+beautifulsoup4==4.12.2
+python-dateutil==2.8.2
