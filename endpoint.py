@@ -88,93 +88,50 @@ class VietnameseDBpediaGradioEndpoint:
     def setup_example_queries(self):
         """Setup example SPARQL queries"""
         self.example_queries = {
-            "Liệt kê 10 thực thể đầu tiên": """
+            "Tìm tất cả các đại học (University) và thành phố mà chúng đặt tại": """
+PREFIX vio: <http://vi.dbpedia.org/ontology/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-SELECT ?subject ?label WHERE {
-    ?subject rdfs:label ?label .
-    FILTER(lang(?label) = 'vi')
+SELECT ?university ?universityLabel ?city ?cityLabel
+WHERE {
+  ?university a vio:University ;
+              rdfs:label ?universityLabel ;
+              vio:locatedInCity ?city .
+  ?city rdfs:label ?cityLabel .
+  FILTER(lang(?universityLabel) = "vi")
+  FILTER(lang(?cityLabel) = "vi")
 }
-LIMIT 10
 """,
 
-            "Tìm các tỉnh thành Việt Nam": """
-PREFIX vdbpo: <http://vi.dbpedia.org/ontology/>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-
-SELECT ?province ?label WHERE {
-    ?province rdf:type vdbpo:VietnameseProvince .
-    ?province rdfs:label ?label .
-    FILTER(lang(?label) = 'vi')
-}
-ORDER BY ?label
-""",
-
-            "Tìm nhân vật lịch sử có ngày sinh": """
-PREFIX vdbpo: <http://vi.dbpedia.org/ontology/>
-PREFIX dbpo: <http://dbpedia.org/ontology/>
+            "Tìm số lượng sinh viên của từng đại học": """
+PREFIX vio: <http://vi.dbpedia.org/ontology/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-SELECT ?person ?name ?birthDate WHERE {
-    ?person rdf:type vdbpo:VietnameseHistoricalPerson .
-    ?person rdfs:label ?name .
-    ?person dbpo:birthDate ?birthDate .
-    FILTER(lang(?name) = 'vi')
+SELECT ?university ?name ?students
+WHERE {
+  ?university a vio:University ;
+              vio:numberOfStudents ?students ;
+              rdfs:label ?name .
+  FILTER(lang(?name) = "vi")
 }
-ORDER BY ?birthDate
-LIMIT 20
+ORDER BY DESC(?students)
 """,
 
-            "Liên kết với English DBpedia": """
-PREFIX owl: <http://www.w3.org/2002/07/owl#>
+            "Truy vấn mối quan hệ giữa giảng viên (Academic) và đại học": """
+PREFIX vio: <http://vi.dbpedia.org/ontology/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-SELECT ?vietnamese ?vietnameseLabel ?english WHERE {
-    ?vietnamese owl:sameAs ?english .
-    ?vietnamese rdfs:label ?vietnameseLabel .
-    FILTER(STRSTARTS(STR(?english), "http://dbpedia.org/resource/"))
-    FILTER(lang(?vietnameseLabel) = 'vi')
+SELECT ?academic ?academicName ?university ?uniName
+WHERE {
+  ?academic a vio:Academic ;
+            rdfs:label ?academicName ;
+            vio:isHeadOf ?university .
+  ?university rdfs:label ?uniName .
+  FILTER(lang(?academicName) = "vi")
+  FILTER(lang(?uniName) = "vi")
 }
-LIMIT 20
+
 """,
-
-            "Thống kê các loại thực thể": """
-PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-
-SELECT ?type (COUNT(?entity) as ?count) WHERE {
-    ?entity rdf:type ?type .
-    FILTER(STRSTARTS(STR(?type), "http://vi.dbpedia.org/ontology/"))
-}
-GROUP BY ?type
-ORDER BY DESC(?count)
-""",
-
-            "Tìm món ăn Việt Nam": """
-PREFIX vdbpo: <http://vi.dbpedia.org/ontology/>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-
-SELECT ?dish ?name ?description WHERE {
-    ?dish rdf:type vdbpo:VietnameseCuisine .
-    ?dish rdfs:label ?name .
-    OPTIONAL { ?dish rdfs:comment ?description }
-    FILTER(lang(?name) = 'vi')
-}
-ORDER BY ?name
-""",
-
-            "Tìm địa điểm có tọa độ": """
-PREFIX geo: <http://www.w3.org/2003/01/geo/wgs84_pos#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-
-SELECT ?place ?name ?lat ?long WHERE {
-    ?place geo:lat ?lat .
-    ?place geo:long ?long .
-    ?place rdfs:label ?name .
-    FILTER(lang(?name) = 'vi')
-}
-LIMIT 15
-"""
         }
 
     def execute_sparql_query(self, query, output_format="table"):
@@ -370,7 +327,7 @@ def create_gradio_interface(graph_file_path):
                     placeholder="Nhập truy vấn SPARQL của bạn ở đây...",
                     lines=10,
                     elem_classes=["query-box"],
-                    value=endpoint.example_queries["Liệt kê 10 thực thể đầu tiên"]
+                    value=endpoint.example_queries["Tìm tất cả các đại học (University) và thành phố mà chúng đặt tại"]
                 )
 
                 # Control buttons
