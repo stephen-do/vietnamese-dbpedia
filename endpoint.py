@@ -505,7 +505,7 @@ def main():
 
     parser = argparse.ArgumentParser(description='Vietnamese DBpedia Gradio SPARQL Endpoint')
     parser.add_argument('--graph-file',
-                        default='data/vietnamese_dbpedia.ttl',
+                        default='ontology/vietnam_university_dbpedia.ttl',
                         help='Path to RDF graph file')
     parser.add_argument('--port', type=int, default=7860, help='Port to run on')
     parser.add_argument('--host', default='127.0.0.1', help='Host to bind to')

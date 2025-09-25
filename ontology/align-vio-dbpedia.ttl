@@ -1,0 +1,52 @@
+@prefix vio:  <http://vi.dbpedia.org/ontology/> .
+@prefix dbo:  <http://dbpedia.org/ontology/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix wd:   <http://www.wikidata.org/entity/> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+########## CLASS ALIGNMENT ##########
+
+vio:University  owl:equivalentClass dbo:University .
+vio:Academic    owl:equivalentClass dbo:Academic ; owl:equivalentClass wd:Q192783 .
+vio:Organization owl:equivalentClass dbo:Organisation .
+vio:Person      owl:equivalentClass dbo:Person .
+vio:Place       owl:equivalentClass dbo:Place .
+vio:City        owl:equivalentClass dbo:City .
+vio:Province    owl:equivalentClass dbo:Province .
+
+########## PROPERTY ALIGNMENT ##########
+
+# Labels / names
+vio:name       rdfs:subPropertyOf rdfs:label .
+vio:shortName  rdfs:subPropertyOf skos:altLabel .
+
+# University & org
+vio:foundingYearOrg    rdfs:subPropertyOf dbo:foundingDate .
+vio:homepageOrg        owl:equivalentProperty foaf:homepage .
+vio:homepageEdu        rdfs:subPropertyOf foaf:homepage .
+vio:academicStaffSize  rdfs:subPropertyOf dbo:numberOfAcademicStaff .
+vio:numberOfStudents   owl:equivalentProperty dbo:numberOfStudents .
+vio:headOfUniversity   rdfs:subPropertyOf dbo:rector .  # hoặc dbo:chancellor/dbo:president tùy mô hình/địa phương
+
+# Employment
+vio:employedBy         owl:equivalentProperty dbo:employer .
+vio:employs            rdfs:subPropertyOf dbo:employer ; owl:inverseOf vio:employedBy .
+
+# Person facts
+vio:fullName           rdfs:subPropertyOf foaf:name .
+vio:birthDate          owl:equivalentProperty dbo:birthDate .
+vio:birthPlace         owl:equivalentProperty dbo:birthPlace .
+vio:nationality        owl:equivalentProperty dbo:nationality .
+
+# Location links
+vio:location           owl:equivalentProperty dbo:location .
+vio:locatedInCity      owl:equivalentProperty dbo:city .
+vio:locatedInProvince  owl:equivalentProperty dbo:province .
+vio:isPartOf           owl:equivalentProperty dbo:isPartOf .
+vio:hasPart            rdfs:subPropertyOf dbo:isPartOf .  # không có exact inverse trong dbo, dùng subPropertyOf
+
+# Notes:
+# - dbo:Organisation vs dbo:Organization: trong DBpedia dùng "Organisation" (EN-GB).
+# - Nếu trường hợp headOfUniversity ở VN là "Hiệu trưởng" (rector) → map dbo:rector là hợp lý nhất.

@@ -1,0 +1,255 @@
+@prefix vio:    <http://vi.dbpedia.org/ontology/> .
+@prefix vres:   <http://vi.dbpedia.org/resource/> .
+@prefix dbo:    <http://dbpedia.org/ontology/> .
+@prefix dbr:    <http://dbpedia.org/resource/> .
+@prefix wd:     <http://www.wikidata.org/entity/> .
+@prefix foaf:   <http://xmlns.com/foaf/0.1/> .
+@prefix skos:   <http://www.w3.org/2004/02/skos/core#> .
+@prefix wgs84:  <http://www.w3.org/2003/01/geo/wgs84_pos#> .
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms:<http://purl.org/dc/terms/> .
+@prefix void:   <http://rdfs.org/ns/void#> .
+
+#################################################################
+# ONTOLOGY METADATA
+#################################################################
+
+vio: a owl:Ontology ;
+  dcterms:title       "Vietnamese DBpedia Ontology (vio)"@en ;
+  dcterms:creator     "Vietnamese DBpedia Project" ;
+  dcterms:license     <https://creativecommons.org/publicdomain/zero/1.0/> ;
+  dcterms:created     "2025-09-25"^^xsd:date ;
+  owl:versionInfo     "v0.2 (no Agent, aligned to DBpedia/FOAF)" ;
+  dcterms:description "Core classes/properties to model universities, people, and places for Vietnamese DBpedia; aligned with DBpedia ontology."@en .
+
+#################################################################
+# CLASSES
+#################################################################
+
+vio:Thing a owl:Class ;
+  rdfs:label "Thực thể"@vi , "Thing"@en ;
+  rdfs:subClassOf owl:Thing .
+
+vio:Person a owl:Class ;
+  rdfs:subClassOf vio:Thing , dbo:Person ;
+  rdfs:label "Người"@vi , "Person"@en .
+
+vio:Organization a owl:Class ;
+  rdfs:subClassOf vio:Thing , dbo:Organisation ;
+  rdfs:label "Tổ chức"@vi , "Organization"@en .
+
+vio:University a owl:Class ;
+  rdfs:subClassOf vio:Organization , dbo:University ;
+  rdfs:label "Đại học"@vi , "University"@en ;
+  rdfs:comment "Cơ sở giáo dục bậc đại học; có thành phố/tỉnh, ngày thành lập, quy mô sinh viên & nhân sự, người đứng đầu."@vi .
+
+# Academic = học giả/nhà nghiên cứu/giảng viên (khái quát)
+vio:Academic a owl:Class ;
+  rdfs:subClassOf vio:Person ;
+  rdfs:label "Học giả/giảng viên"@vi , "Academic"@en ;
+  rdfs:comment "Cá nhân hoạt động học thuật: giảng dạy, nghiên cứu, quản trị học thuật."@vi .
+
+vio:Place a owl:Class ;
+  rdfs:subClassOf vio:Thing , dbo:Place ;
+  rdfs:label "Địa danh"@vi , "Place"@en .
+
+vio:City a owl:Class ;
+  rdfs:subClassOf vio:Place , dbo:City ;
+  rdfs:label "Thành phố"@vi , "City"@en .
+
+vio:Province a owl:Class ;
+  rdfs:subClassOf vio:Place , dbo:PopulatedPlace ;
+  rdfs:label "Tỉnh/Thành (cấp tỉnh)"@vi , "Province"@en .
+
+# Optional disjointness to catch modeling errors
+vio:Person owl:disjointWith vio:Organization , vio:Place .
+vio:Organization owl:disjointWith vio:Place .
+
+#################################################################
+# GENERIC LABEL PROPERTIES
+#################################################################
+
+vio:name a owl:DatatypeProperty ;
+  rdfs:label "Tên"@vi , "Name"@en ;
+  rdfs:domain vio:Thing ;
+  rdfs:range xsd:string ;
+  rdfs:subPropertyOf rdfs:label , skos:prefLabel .
+
+vio:shortName a owl:DatatypeProperty ;
+  rdfs:label "Tên ngắn"@vi , "Short name"@en ;
+  rdfs:domain vio:Thing ;
+  rdfs:range xsd:string ;
+  rdfs:subPropertyOf skos:altLabel .
+
+#################################################################
+# PLACE PROPERTIES
+#################################################################
+
+vio:isPartOf a owl:ObjectProperty ;
+  rdfs:label "thuộc (đơn vị lớn hơn)"@vi , "is part of"@en ;
+  rdfs:domain vio:Place ;
+  rdfs:range  vio:Place ;
+  owl:inverseOf vio:hasPart ;
+  rdfs:subPropertyOf dbo:isPartOf .
+
+vio:hasPart a owl:ObjectProperty ;
+  rdfs:label "gồm (đơn vị nhỏ hơn)"@vi , "has part"@en ;
+  rdfs:domain vio:Place ;
+  rdfs:range  vio:Place ;
+  rdfs:subPropertyOf dbo:hasPart .
+
+vio:latitude a owl:DatatypeProperty ;
+  rdfs:label "Vĩ độ"@vi , "Latitude"@en ;
+  rdfs:domain vio:Place ;
+  rdfs:range xsd:decimal ;
+  rdfs:subPropertyOf wgs84:lat .
+
+vio:longitude a owl:DatatypeProperty ;
+  rdfs:label "Kinh độ"@vi , "Longitude"@en ;
+  rdfs:domain vio:Place ;
+  rdfs:range xsd:decimal ;
+  rdfs:subPropertyOf wgs84:long .
+
+#################################################################
+# UNIVERSITY / ORGANIZATION PROPERTIES
+#################################################################
+
+vio:foundingYearOrg a owl:DatatypeProperty ;
+  rdfs:label "Năm thành lập"@vi , "Founding year"@en ;
+  rdfs:domain vio:Organization ;
+  rdfs:range xsd:gYear ;
+  rdfs:subPropertyOf dbo:foundingYear .
+
+vio:homepageOrg a owl:ObjectProperty ;
+  rdfs:label "Trang chủ tổ chức"@vi , "Organization homepage"@en ;
+  rdfs:domain vio:Organization ;
+  rdfs:range rdfs:Resource ;
+  owl:equivalentProperty foaf:homepage .
+
+vio:homepageEdu a owl:ObjectProperty ;
+  rdfs:label "Trang chủ giáo dục"@vi , "Education homepage"@en ;
+  rdfs:domain vio:University ;
+  rdfs:range rdfs:Resource ;
+  rdfs:subPropertyOf vio:homepageOrg .
+
+vio:academicStaffSize a owl:DatatypeProperty ;
+  rdfs:label "Quy mô nhân sự học thuật"@vi , "Academic staff size"@en ;
+  rdfs:domain vio:University ;
+  rdfs:range xsd:integer ;
+  rdfs:subPropertyOf dbo:staff .
+
+vio:numberOfStudents a owl:DatatypeProperty ;
+  rdfs:label "Số lượng sinh viên"@vi , "Number of students"@en ;
+  rdfs:domain vio:University ;
+  rdfs:range xsd:integer ;
+  rdfs:subPropertyOf dbo:numberOfStudents .
+
+vio:headOfUniversity a owl:ObjectProperty ;
+  rdfs:label "Người đứng đầu đại học"@vi , "Head of university"@en ;
+  rdfs:domain vio:University ;
+  rdfs:range  vio:Academic ;
+  owl:inverseOf vio:isHeadOf ;
+  rdfs:subPropertyOf dbo:leader .
+
+vio:isHeadOf a owl:ObjectProperty ;
+  rdfs:label "là người đứng đầu của"@vi , "is head of"@en ;
+  rdfs:domain vio:Academic ;
+  rdfs:range  vio:University ;
+  rdfs:subPropertyOf dbo:leader .
+
+# Liên kết địa lý (giữ property tổng quát + đặc thù)
+vio:location a owl:ObjectProperty ;
+  rdfs:label "đặt tại"@vi , "located at"@en ;
+  rdfs:domain vio:Thing ;
+  rdfs:range  vio:Place ;
+  rdfs:subPropertyOf dbo:location .
+
+vio:locatedInCity a owl:ObjectProperty ;
+  rdfs:label "đặt tại thành phố"@vi , "located in city"@en ;
+  rdfs:domain vio:University ;
+  rdfs:range  vio:City ;
+  rdfs:subPropertyOf vio:location ;
+  owl:inverseOf vio:hasUniversity .
+
+vio:hasUniversity a owl:ObjectProperty ;
+  rdfs:label "có đại học"@vi , "has university"@en ;
+  rdfs:domain vio:City ;
+  rdfs:range  vio:University .
+
+vio:locatedInProvince a owl:ObjectProperty ;
+  rdfs:label "đặt tại tỉnh/thành (cấp tỉnh)"@vi , "located in province"@en ;
+  rdfs:domain vio:University ;
+  rdfs:range  vio:Province ;
+  rdfs:subPropertyOf vio:location ;
+  owl:inverseOf vio:hasUniversityInProvince .
+
+vio:hasUniversityInProvince a owl:ObjectProperty ;
+  rdfs:label "có đại học (tỉnh)"@vi , "has university (province)"@en ;
+  rdfs:domain vio:Province ;
+  rdfs:range  vio:University .
+
+# SUY LUẬN: University ─locatedInCity→ City ─isPartOf→ Province ⇒ University ─locatedInProvince→ Province
+vio:locatedInProvince owl:propertyChainAxiom ( vio:locatedInCity vio:isPartOf ) .
+
+#################################################################
+# PERSON / ACADEMIC PROPERTIES
+#################################################################
+
+vio:fullName a owl:DatatypeProperty ;
+  rdfs:label "Họ tên đầy đủ"@vi , "Full name"@en ;
+  rdfs:domain vio:Person ;
+  rdfs:range xsd:string ;
+  rdfs:subPropertyOf vio:name .
+
+vio:birthDate a owl:DatatypeProperty ;
+  rdfs:label "Ngày sinh"@vi , "Birth date"@en ;
+  rdfs:domain vio:Person ;
+  rdfs:range xsd:date ;
+  rdfs:subPropertyOf dbo:birthDate .
+
+vio:birthPlace a owl:ObjectProperty ;
+  rdfs:label "Nơi sinh"@vi , "Birth place"@en ;
+  rdfs:domain vio:Person ;
+  rdfs:range  vio:Place ;
+  rdfs:subPropertyOf dbo:birthPlace .
+
+vio:nationality a owl:ObjectProperty ;
+  rdfs:label "Quốc tịch"@vi , "Nationality"@en ;
+  rdfs:domain vio:Person ;
+  rdfs:range  vio:Place ;
+  rdfs:subPropertyOf dbo:nationality .
+
+vio:employedBy a owl:ObjectProperty ;
+  rdfs:label "làm việc tại"@vi , "employed by"@en ;
+  rdfs:domain vio:Person ;
+  rdfs:range  vio:Organization ;
+  owl:inverseOf vio:employs ;
+  rdfs:subPropertyOf dbo:employer .
+
+vio:employs a owl:ObjectProperty ;
+  rdfs:label "tuyển dụng/thuê"@vi , "employs"@en ;
+  rdfs:domain vio:Organization ;
+  rdfs:range  vio:Person ;
+  rdfs:subPropertyOf dbo:employer .
+
+#################################################################
+# LINKING RECOMMENDATIONS (to reach req. #4 when creating instances)
+#################################################################
+
+# Khi sinh dữ liệu instance (vres:), hãy thêm các liên kết liên ngữ:
+# vres:Đại_học_Bách_khoa_Hà_Nội
+#   owl:sameAs dbr:Hanoi_University_of_Science_and_Technology ;
+#   owl:sameAs wd:Q1897313 ;
+#   skos:exactMatch dbr:Hanoi_University_of_Science_and_Technology .
+
+#################################################################
+# OPTIONAL DATASET METADATA (VoID) – add when you export instances
+#################################################################
+
+<http://vi.dbpedia.org/dataset> a void:Dataset ;
+  dcterms:title "Vietnamese DBpedia (dataset)"@en ;
+  void:uriSpace "http://vi.dbpedia.org/resource/" ;
+  void:vocabulary dbo:, vio:, foaf:, skos: ;
+  dcterms:license <https://creativecommons.org/publicdomain/zero/1.0/> .
