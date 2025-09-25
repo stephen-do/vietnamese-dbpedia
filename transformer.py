@@ -1,140 +1,173 @@
+# rdf_transformer.py
 from rdflib import Graph, Namespace, URIRef, Literal, BNode
-from rdflib.namespace import RDF, RDFS, OWL, FOAF, XSD
+from rdflib.namespace import RDF, RDFS, OWL, XSD, FOAF
+import json
 import re
+from datetime import datetime
 
 
-class VietnameseDBpediaTransformer:
-    def __init__(self):
-        self.graph = Graph()
-        self.vdbp = Namespace("http://vi.dbpedia.org/resource/")
-        self.vdbpo = Namespace("http://vi.dbpedia.org/ontology/")
-        self.dbp = Namespace("http://dbpedia.org/ontology/")
-        self.geo = Namespace("http://www.w3.org/2003/01/geo/wgs84_pos#")
+class VietnameseRDFTransformer:
+    def __init__(self, ontology):
+        self.g = Graph()
+        self.ontology = ontology
 
-        # Bind prefixes
-        self.graph.bind("vdbp", self.vdbp)
-        self.graph.bind("vdbpo", self.vdbpo)
-        self.graph.bind("dbp", self.dbp)
-        self.graph.bind("geo", self.geo)
+        # Namespaces
+        self.VN_RES = Namespace("http://vi.dbpedia.org/resource/")
+        self.VN_ONT = Namespace("http://vi.dbpedia.org/ontology/")
+        self.DBP_RES = Namespace("http://dbpedia.org/resource/")
+        self.PROV = Namespace("http://www.w3.org/ns/prov#")
 
-    def create_uri(self, title):
-        """Create clean URI from Vietnamese Wikipedia title"""
-        # Remove diacritics for URI, but keep original for labels
-        clean_title = re.sub(r'[^\w\s-]', '', title)
-        clean_title = clean_title.replace(' ', '_')
-        return self.vdbp[clean_title]
+        # Bind namespaces
+        self.g.bind("vn-res", self.VN_RES)
+        self.g.bind("vn-ont", self.VN_ONT)
+        self.g.bind("dbp-res", self.DBP_RES)
+        self.g.bind("prov", self.PROV)
+        self.g.bind("foaf", FOAF)
 
-    def transform_article(self, article_data, infobox_data, categories):
-        """Transform a single article into RDF triples"""
-        title = article_data.get('title', '')
-        uri = self.create_uri(title)
+    def clean_title(self, title):
+        """Làm sạch title để tạo URI"""
+        # Loại bỏ ký tự đặc biệt, thay space bằng _
+        cleaned = re.sub(r'[^\w\s-]', '', title)
+        cleaned = re.sub(r'\s+', '_', cleaned)
+        return cleaned
 
-        # Basic properties
-        self.graph.add((uri, RDFS.label, Literal(title, lang='vi')))
-        self.graph.add((uri, RDF.type, self.vdbpo.VietnameseWikipediaArticle))
+    def detect_entity_type(self, page_data):
+        """Xác định loại entity dựa vào category và infobox"""
+        category = page_data.get('category', '').lower()
+        title = page_data.get('title', '').lower()
+        infobox = page_data.get('infobox', {})
 
-        # Add Wikipedia URL
-        if 'fullurl' in article_data:
-            self.graph.add((uri, FOAF.isPrimaryTopicOf, URIRef(article_data['fullurl'])))
+        # Logic đơn giản để phân loại
+        if 'nhân vật' in category or 'người' in category:
+            return self.VN_ONT.Người
+        elif 'thành phố' in category or 'địa điểm' in category:
+            return self.VN_ONT.ĐịaĐiểm
+        elif 'trường' in category or 'đại học' in category:
+            return self.VN_ONT.TổChức
+        elif 'công ty' in category:
+            return self.VN_ONT.TổChức
+        else:
+            return self.VN_ONT.Thing  # Default class
 
-        # Process categories
-        self.process_categories(uri, categories)
+    def transform_page_to_rdf(self, page_data):
+        """Chuyển đổi một trang Wikipedia thành RDF"""
+        title = page_data.get('title')
+        if not title:
+            return
 
-        # Process infobox data
-        if infobox_data:
-            self.process_infobox(uri, infobox_data)
+        # Tạo URI cho resource
+        resource_uri = self.VN_RES[self.clean_title(title)]
 
-        # Process coordinates if available
-        if 'coordinates' in article_data:
-            self.process_coordinates(uri, article_data['coordinates'])
+        # Thêm basic triples
+        entity_type = self.detect_entity_type(page_data)
+        self.g.add((resource_uri, RDF.type, entity_type))
+        self.g.add((resource_uri, RDFS.label, Literal(title, lang='vi')))
 
-    def process_categories(self, uri, categories):
-        """Process Wikipedia categories and map to ontology classes"""
-        category_mapping = {
-            'Tỉnh của Việt Nam': self.vdbpo.VietnameseProvince,
-            'Thành phố trực thuộc trung ương': self.vdbpo.VietnameseProvince,
-            'Nhân vật lịch sử Việt Nam': self.vdbpo.VietnameseHistoricalPerson,
-            'Ẩm thực Việt Nam': self.vdbpo.VietnameseCuisine
-        }
+        # Thêm abstract
+        if page_data.get('extract'):
+            self.g.add((resource_uri, self.VN_ONT.abstract,
+                        Literal(page_data['extract'], lang='vi')))
 
-        for category in categories:
-            cat_title = category.get('title', '').replace('Thể loại:', '')
-            if cat_title in category_mapping:
-                self.graph.add((uri, RDF.type, category_mapping[cat_title]))
+        # Xử lý infobox
+        self.transform_infobox(resource_uri, page_data.get('infobox', {}))
 
-    def process_infobox(self, uri, infobox_data):
-        """Process infobox data into RDF properties"""
+        # Thêm categories
+        for category in page_data.get('categories', []):
+            if category.startswith('Thể loại:'):
+                category_name = category.replace('Thể loại:', '')
+                category_uri = self.VN_RES[self.clean_title(category_name)]
+                self.g.add((resource_uri, self.VN_ONT.category, category_uri))
+
+        # Thêm provenance (4* standard)
+        self.add_provenance(resource_uri, page_data)
+
+    def transform_infobox(self, resource_uri, infobox_data):
+        """Chuyển đổi dữ liệu infobox"""
         property_mapping = {
-            'tên': RDFS.label,
-            'ngày sinh': self.dbp.birthDate,
-            'nơi sinh': self.dbp.birthPlace,
-            'diện tích': self.dbp.area,
-            'dân số': self.dbp.population,
-            'tọa độ': self.geo.lat
+            'tên': self.VN_ONT.tên,
+            'ngày sinh': self.VN_ONT.ngàySinh,
+            'nơi sinh': self.VN_ONT.nơiSinh,
+            'nghề nghiệp': self.VN_ONT.nghềNghiệp,
+            'quốc gia': self.VN_ONT.thuộcVề
         }
 
         for key, value in infobox_data.items():
-            if key in property_mapping:
-                # Handle different data types
-                if 'ngày' in key:
-                    # Parse Vietnamese date format
-                    parsed_date = self.parse_vietnamese_date(value)
-                    if parsed_date:
-                        self.graph.add((uri, property_mapping[key],
-                                        Literal(parsed_date, datatype=XSD.date)))
-                elif key in ['diện tích', 'dân số']:
-                    # Extract numeric values
-                    numeric_value = self.extract_number(value)
-                    if numeric_value:
-                        self.graph.add((uri, property_mapping[key],
-                                        Literal(numeric_value, datatype=XSD.decimal)))
+            if key.lower() in property_mapping:
+                prop = property_mapping[key.lower()]
+
+                # Kiểm tra xem value có phải là date không
+                if 'ngày' in key.lower():
+                    # Parse date
+                    date_value = self.parse_date(value)
+                    if date_value:
+                        self.g.add((resource_uri, prop, Literal(date_value, datatype=XSD.date)))
                 else:
-                    self.graph.add((uri, property_mapping[key],
-                                    Literal(value, lang='vi')))
+                    self.g.add((resource_uri, prop, Literal(value, lang='vi')))
 
-    def parse_vietnamese_date(self, date_string):
-        """Parse Vietnamese date formats"""
-        import datetime
-
-        # Common Vietnamese date patterns
-        patterns = [
-            r'(\d{1,2})/(\d{1,2})/(\d{4})',  # DD/MM/YYYY
-            r'(\d{1,2}) tháng (\d{1,2}) năm (\d{4})',  # DD tháng MM năm YYYY
-            r'năm (\d{4})'  # năm YYYY
+    def parse_date(self, date_string):
+        """Parse date từ string"""
+        # Đơn giản hóa - chỉ xử lý format cơ bản
+        date_patterns = [
+            r'(\d{1,2})/(\d{1,2})/(\d{4})',  # dd/mm/yyyy
+            r'(\d{4})-(\d{1,2})-(\d{1,2})'  # yyyy-mm-dd
         ]
 
-        for pattern in patterns:
+        for pattern in date_patterns:
             match = re.search(pattern, date_string)
             if match:
                 try:
-                    if len(match.groups()) == 3:
+                    if '/' in pattern:
                         day, month, year = match.groups()
                         return f"{year}-{month.zfill(2)}-{day.zfill(2)}"
-                    elif len(match.groups()) == 1:
-                        year = match.groups()[0]
-                        return f"{year}-01-01"
+                    else:
+                        year, month, day = match.groups()
+                        return f"{year}-{month.zfill(2)}-{day.zfill(2)}"
                 except:
                     continue
-
         return None
 
-    def extract_number(self, text):
-        """Extract numeric values from Vietnamese text"""
-        # Remove Vietnamese thousand separators and extract numbers
-        cleaned = re.sub(r'[^\d,.]', '', text)
-        cleaned = cleaned.replace(',', '')
+    def add_provenance(self, resource_uri, page_data):
+        """Thêm thông tin provenance (4* standard)"""
+        # Tạo provenance node
+        prov_node = BNode()
+        self.g.add((resource_uri, self.PROV.wasDerivedFrom, prov_node))
+        self.g.add((prov_node, RDF.type, self.PROV.Entity))
 
-        try:
-            return float(cleaned)
-        except:
-            return None
+        # Wikipedia source
+        wiki_url = f"https://vi.wikipedia.org/wiki/{page_data.get('title', '').replace(' ', '_')}"
+        self.g.add((prov_node, self.PROV.wasAttributedTo, URIRef(wiki_url)))
 
-    def process_coordinates(self, uri, coordinates):
-        """Process coordinate data"""
-        if coordinates:
-            for coord in coordinates:
-                if 'lat' in coord and 'lon' in coord:
-                    self.graph.add((uri, self.geo.lat,
-                                    Literal(coord['lat'], datatype=XSD.decimal)))
-                    self.graph.add((uri, self.geo.long,
-                                    Literal(coord['lon'], datatype=XSD.decimal)))
+        # Timestamp
+        now = datetime.now().isoformat()
+        self.g.add((prov_node, self.PROV.generatedAtTime,
+                    Literal(now, datatype=XSD.dateTime)))
+
+    def transform_all_data(self, data_file='vietnamese_wikipedia_data.json'):
+        """Chuyển đổi toàn bộ dữ liệu"""
+        with open(data_file, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+
+        for page_data in data:
+            self.transform_page_to_rdf(page_data)
+
+        print(f"Đã chuyển đổi {len(data)} trang thành RDF")
+        print(f"Tổng cộng {len(self.g)} triples")
+
+    def save_rdf(self, filename='vietnamese_dbpedia.ttl'):
+        """Lưu RDF data"""
+        self.g.serialize(destination=filename, format='turtle')
+        print(f"RDF data đã được lưu vào {filename}")
+
+
+# Sử dụng
+def transform_to_rdf():
+    # Load ontology
+    from ontology import create_ontology
+    ontology = create_ontology()  # Từ bước 1
+
+    # Transform data
+    transformer = VietnameseRDFTransformer(ontology)
+    transformer.transform_all_data()
+    transformer.save_rdf()
+
+    return transformer.g
